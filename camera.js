@@ -1,9 +1,12 @@
+import {motionSupport,frameClock} from './tracking.js'
+import {inspect} from './inspect.js'
 import {spatial,qrPose} from './spatial.js?v=2'
 import {Matrix4,Quaternion,Vector3} from 'three'
 
 // Smooth in camera space, using target widths so QR and panel units agree.
 // Small angle errors are especially visible on objects in front of the panel.
-function poseFilter(){
+function poseFilter(profile='balanced'){
+ const strength=profile==='steady'?1.65:profile==='responsive' ? .65 : 1
  const position=new Vector3(),rotation=new Quaternion(),scale=new Vector3()
  const next=new Vector3(),turn=new Quaternion(),size=new Vector3(),result=new Matrix4()
  // Keep estimating even when the displayed pose is locked. Compare against
@@ -20,9 +23,11 @@ function poseFilter(){
   // Time-based response keeps the same damping at different capture rates.
   return 1-Math.exp(-dt*(5+110*u*u*(3-2*u)))
  }
- return (id,matrix,now)=>{
+ return (id,matrix,now,rate=null)=>{
   matrix.decompose(next,turn,size)
   turn.normalize()
+  // Do not trust malformed, flipped-behind-camera or sheared estimates.
+  if(next.z>=0||Math.max(size.x,size.y,size.z)>1.25*Math.min(size.x,size.y,size.z))return null
   const dt=(now-stamp)/1000
   let blend=1
   if(!Number.isFinite(next.lengthSq()+turn.lengthSq()+size.lengthSq())||size.x<1e-6)return null
@@ -37,13 +42,18 @@ function poseFilter(){
     pending=true
     return result
    }
-   const xy=weight(lateral,.004,.041,dt)
-   const z=weight(depth,.008,.06,dt)
-   const spin=weight(angle,.033,.14,dt)
+   // Never lock translation solely because angular velocity is low.
+   const still=rate!==null&&rate<1.6
+   const turning=rate!==null&&rate>9
+   const damping=strength*(still?1.45:turning ? .65 : 1)
+   const xy=weight(lateral/Math.sqrt(strength),.004,.041,dt)
+   const z=weight(depth/strength,.008,.06,dt)
+   const spin=weight(angle/damping,.033,.14,dt)
+   const spinGain=turning?Math.max(spin,1-Math.exp(-dt*32)):spin
    position.x+=(next.x-position.x)*xy
    position.y+=(next.y-position.y)*xy
    position.z+=(next.z-position.z)*z
-   rotation.slerp(turn,spin)
+   rotation.slerp(turn,spinGain)
    scale.lerp(size,z)
 
    const drift=Math.hypot(position.x-held.x,position.y-held.y)/heldSize.x
@@ -51,8 +61,8 @@ function poseFilter(){
    const tilt=heldTurn.angleTo(rotation)
    // A head-on panel is particularly sensitive to tiny perspective errors.
    const frontal=Math.abs(matrix.elements[10]/size.z)>.94
-   const motion=Math.max(drift/.006,zoom/.009,tilt/(frontal ? .033 : .019))
-   if(motion>(locked?1.65:.65))resetReference(now)
+   const motion=Math.max(drift/(.006*strength),zoom/(.009*strength),tilt/(damping*(frontal ? .033 : .019)))
+   if(turning||motion>(locked?1.65:.65))resetReference(now)
    else if(!locked&&now-quietSince>=180){
     resetReference(now)
     locked=true
@@ -73,6 +83,10 @@ function poseFilter(){
 const $=q=>document.querySelector(q)
 export function setup({items,targets}){
  const video=$('video'),anchor=$('#anchor'),card=$('#card'),message=$('#message'),start=$('#start')
+ const gyro=motionSupport(),examine=$('#examine'),choice=$('#gyroChoice')
+ let clock,finishInspect,models=[]
+ const allowMotion=!!window.DeviceMotionEvent&&window.isSecureContext
+ choice.hidden=!allowMotion
  const hasImages=!!targets?.ids?.length
  let view,lossTimer,stream,timer,tracker,current,release,source,qrWorker
  let statsTimer,positions=0,draws=0
@@ -82,15 +96,16 @@ export function setup({items,targets}){
   let label=$('#arStats')
   if(!label){
    label=document.createElement('output');label.id='arStats'
-   label.style.cssText='position:absolute;top:78px;left:5%;z-index:4;background:#05142ce6;padding:7px 10px;border-radius:9px;font:12px monospace;pointer-events:none'
+   label.style.cssText='position:absolute;top:78px;left:5%;max-width:90%;z-index:4;background:#05142ce6;padding:7px 10px;border-radius:9px;font:12px monospace;pointer-events:none'
    $('#camera').append(label)
   }
-  let last=performance.now()
+  let last=performance.now(),frames=0
   statsTimer=setInterval(()=>{
    const now=performance.now(),seconds=(now-last)/1000
    const mode=current?(source==='image'?'Pano':'QR'):'Aranıyor'
-   label.textContent=mode+' · Konum '+(positions/seconds).toFixed(1)+'/sn · Çizim '+(draws/seconds).toFixed(1)+'/sn'
-   last=now;positions=draws=0
+   const count=clock?.count||0
+   label.textContent=mode+' · '+(gyro.rate()===null?'Görsel':'Jiroskop')+' · Kamera '+((count-frames)/seconds).toFixed(0)+' · Konum '+(positions/seconds).toFixed(1)+'/sn · Çizim '+(draws/seconds).toFixed(1)+'/sn'
+   frames=count;last=now;positions=draws=0
   },1000)
  }
  let stabilize
@@ -106,33 +121,58 @@ export function setup({items,targets}){
   message.textContent=text
  }
  instructions()
+ function fadeAfter(delay){
+  clearTimeout(lossTimer)
+  lossTimer=setTimeout(()=>{
+   anchor.classList.add('losing')
+   lossTimer=setTimeout(clear,220)
+  },delay)
+ }
  function clear(){
   clearTimeout(lossTimer)
+  examine.hidden=true;models=[]
+  finishInspect?.();finishInspect=null
   if(!current)return
   generation++;release?.();release=null;view=null;current=null;anchor.hidden=true;instructions();$('#reticle').hidden=false;$('#prompt').hidden=false
  }
- function stop(){
+ function stopCapture(){
   session++;live=false;clearTimeout(timer);clearInterval(statsTimer)
   qrWorker?.terminate();qrWorker=null
-  clear();source=null;qrState=imageState=null
+  clearTimeout(lossTimer);gyro.stop();clock?.stop();clock=null
+  $('#arStats')?.remove();draws=positions=0
+  source=null;qrState=imageState=null
   stream?.getTracks().forEach(t=>t.stop());video.srcObject=null
   tracker?.dispose();tracker?.worker?.terminate();tracker=null
  }
+ function stop(){
+  stopCapture();clear();choice.hidden=!allowMotion
+ }
+ examine.onclick=()=>{
+  if(!live||!models.length)return
+  stopCapture();anchor.classList.remove('losing');examine.hidden=true
+  $('#prompt').hidden=true;$('#reticle').hidden=true
+  finishInspect=inspect(view,current,models)
+ }
+ $('#resumeAR').onclick=()=>{clear();start.click()}
  window.addEventListener('pagehide',()=>{stop();start.hidden=false;$('#prompt h2').hidden=false;instructions()})
  // A readable museum QR takes priority over a background panel.
  function show(kind,x,matrix,projection,w,h){
   if(!live||!x||!matrix)return
   const now=performance.now()
   if(kind==='image'&&source==='qr'&&now-lastQR<650)return
+  const filter=current===x?stabilize:poseFilter(x.stability)
+  matrix=filter(kind,matrix,now,gyro.rate())
+  if(!matrix)return
   clearTimeout(lossTimer)
+  anchor.classList.remove('losing')
   if(current!==x)clear()
   source=kind
   if(kind==='qr'){
    lastQR=now
-   lossTimer=setTimeout(clear,1150)
+   fadeAfter(930)
   }
   if(current!==x){
-   stabilize=poseFilter()
+   stabilize=filter
    current=x
    $('#prompt').hidden=true;$('#reticle').hidden=true;anchor.hidden=false
    card.href='./?id='+x.id
@@ -146,6 +186,8 @@ export function setup({items,targets}){
      .then(()=>{
       if(token!==generation)return
       $('#prompt').hidden=true;instructions()
+      models=[...view.nodes.values()].filter(n=>n.type==='model'&&!n.failed&&x.spatial?.[n.k]?.visible!==false)
+      examine.hidden=!models.length
       if(!matchMedia('(prefers-reduced-motion: reduce)').matches)view.play()
       view.renderer.setAnimationLoop(()=>{if(view.render())draws++})
      })
@@ -153,8 +195,6 @@ export function setup({items,targets}){
     stop();message.textContent='3D görünüm açılamadı. Rehberden devam edebilirsiniz.';start.hidden=false;return
    }
   }
-  matrix=stabilize(kind,matrix,now)
-  if(!matrix)return
   positions++
   view.pose(matrix,projection,w,h)
  }
@@ -178,7 +218,7 @@ export function setup({items,targets}){
   const c=document.createElement('canvas'),ctx=c.getContext('2d',{willReadFrequently:true})
   const scale=Math.min(1,480/Math.max(video.videoWidth,video.videoHeight))
   const w=c.width=Math.round(video.videoWidth*scale),h=c.height=Math.round(video.videoHeight*scale)
-  let began=0
+  let began=0,lastFrame=-1
   function accept(code){
    if(!code)return
    let url
@@ -197,6 +237,8 @@ export function setup({items,targets}){
   function scan(){
    if(token!==session)return
    if(video.readyState<2||document.hidden){timer=setTimeout(scan,180);return}
+   if(lastFrame===clock.count){timer=setTimeout(scan,18);return}
+   lastFrame=clock.count
    began=performance.now()
    ctx.drawImage(video,0,0,w,h)
    const pixels=ctx.getImageData(0,0,w,h).data
@@ -214,7 +256,7 @@ export function setup({items,targets}){
   scan()
  }
  async function images(token){
-  const [{Controller},T,resp]=await Promise.all([import('./lib/mindar-image.prod.js'),import('three'),fetch(targets.file)])
+  const [{Controller},T,resp]=await Promise.all([import('./lib/mindar-image.prod.js?v=5'),import('three'),fetch(targets.file)])
   if(!resp.ok)throw Error()
   const bytes=await resp.arrayBuffer()
   if(token!==session)return
@@ -226,11 +268,15 @@ export function setup({items,targets}){
   const height=video.height=Math.round(video.videoHeight*scale)
   tracker=new Controller({inputWidth:width,inputHeight:height,maxTrack:1,warmupTolerance:1,missTolerance:2,onUpdate:({type,targetIndex:i,worldMatrix:m})=>{
    if(type!=='updateMatrix'||token!==session)return
-   if(!m){if(source==='image'&&current?.id===targets.ids[i]){clearTimeout(lossTimer);lossTimer=setTimeout(clear,350)}return}
+   if(!m){
+    if(source==='image'&&current?.id===targets.ids[i])fadeAfter(180)
+    return
+   }
    const [w,h]=dimensions[i],matrix=new T.Matrix4().fromArray(m)
    matrix.multiply(new T.Matrix4().makeTranslation(w/2,h/2,0)).scale(new T.Vector3(w,w,w))
    show('image',byId(targets.ids[i]),matrix,proj,width,height)
   }})
+  tracker.nextVideoFrame=clock.next
   dimensions=tracker.addImageTargetsFromBuffer(bytes).dimensions
   proj=new T.Matrix4().fromArray(tracker.getProjectionMatrix())
   await tracker.dummyRun(video)
@@ -248,17 +294,24 @@ export function setup({items,targets}){
    return 'failed'
   }
  }
+ start.disabled=false
  start.onclick=async()=>{
   if(!navigator.mediaDevices?.getUserMedia){message.textContent='Kamera için HTTPS veya bu bilgisayarda yerel adres gerekli.';return}
   const token=++session
-  start.hidden=true;message.textContent='Kamera izni bekleniyor…'
+  choice.hidden=true;start.hidden=true
+  if(allowMotion&&$('#gyro').checked){
+   message.textContent='Hareket sensörü izni bekleniyor…'
+   await gyro.enable()
+   if(token!==session)return
+  }
+  message.textContent='Kamera izni bekleniyor…'
   try{
    const camera=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false})
    if(token!==session){camera.getTracks().forEach(t=>t.stop());return}
    stream=camera;video.srcObject=stream;await video.play()
    if(token!==session)return
    video.width=video.videoWidth;video.height=video.videoHeight
-   live=true;startStats();message.textContent='Tanıma hazırlanıyor…'
+   clock=frameClock(video);live=true;startStats();message.textContent='Tanıma hazırlanıyor…'
    $('#prompt h2').hidden=true
    imageState=hasImages?'loading':null
    const scan=recognize(token,qr).then(state=>{

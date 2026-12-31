@@ -7,7 +7,7 @@ async function boot(){
  if(params.has('ar')){
   $('#camera').hidden=false
   if(item)$('#back').href=go(item.id)
-  const {setup}=await import('./camera.js?v=4')
+  const {setup}=await import('./camera.js?v=5')
   setup(data);return
  }
  $('#guide').hidden=false
