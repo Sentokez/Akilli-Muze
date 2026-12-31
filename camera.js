@@ -1,4 +1,47 @@
 import {spatial,qrPose} from './spatial.js?v=2'
+import {Matrix4,Quaternion,Vector3} from 'three'
+
+// Smooth in camera space, using target widths so QR and panel units agree.
+// Small angle errors are especially visible on objects in front of the panel.
+function poseFilter(){
+ const position=new Vector3(),rotation=new Quaternion(),scale=new Vector3()
+ const next=new Vector3(),turn=new Quaternion(),size=new Vector3(),result=new Matrix4()
+ let stamp=0,key=null,pending=false
+ function weight(error,low,high,dt){
+  const u=Math.min(1,Math.max(0,(error-low)/(high-low)))
+  // Time-based response keeps the same damping at different capture rates.
+  return 1-Math.exp(-dt*(5+110*u*u*(3-2*u)))
+ }
+ return (id,matrix,now)=>{
+  matrix.decompose(next,turn,size)
+  turn.normalize()
+  const dt=(now-stamp)/1000
+  if(!Number.isFinite(next.lengthSq()+turn.lengthSq()+size.lengthSq())||size.x<1e-6)return null
+  if(key!==id||dt>.32){
+   position.copy(next);rotation.copy(turn);scale.copy(size);key=id
+  }else{
+   const lateral=Math.hypot(next.x-position.x,next.y-position.y)/scale.x
+   const depth=Math.abs(next.z-position.z)/Math.max(Math.abs(position.z),scale.x)
+   const angle=rotation.angleTo(turn)
+   // Ignore a single implausible jump, but accept sustained movement.
+   if(!pending&&dt<.1&&(lateral>.35||depth>.25||angle>.42)){
+    pending=true
+    return result
+   }
+   const xy=weight(lateral,.004,.041,dt)
+   const z=weight(depth,.008,.06,dt)
+   const spin=weight(angle,.033,.14,dt)
+   position.x+=(next.x-position.x)*xy
+   position.y+=(next.y-position.y)*xy
+   position.z+=(next.z-position.z)*z
+   rotation.slerp(turn,spin)
+   scale.lerp(size,z)
+  }
+  pending=false;stamp=now
+  return result.compose(position,rotation,scale)
+ }
+}
+
 const $=q=>document.querySelector(q)
 export function setup({items,targets}){
  const video=$('video'),anchor=$('#anchor'),card=$('#card'),message=$('#message'),start=$('#start')
@@ -22,6 +65,7 @@ export function setup({items,targets}){
    last=now;positions=draws=0
   },1000)
  }
+ let stabilize
  let live=false,session=0,generation=0,lastQR=0
  let qrState,imageState
  const byId=id=>items.find(x=>x.id===id)
@@ -60,6 +104,7 @@ export function setup({items,targets}){
    lossTimer=setTimeout(clear,1150)
   }
   if(current!==x){
+   stabilize=poseFilter()
    current=x
    $('#prompt').hidden=true;$('#reticle').hidden=true;anchor.hidden=false
    card.href='./?id='+x.id
@@ -80,6 +125,8 @@ export function setup({items,targets}){
     stop();message.textContent='3D görünüm açılamadı. Rehberden devam edebilirsiniz.';start.hidden=false;return
    }
   }
+  matrix=stabilize(kind,matrix,now)
+  if(!matrix)return
   positions++
   view.pose(matrix,projection,w,h)
  }
