@@ -26,8 +26,9 @@ function disposeTree(root){
  })
 }
 export function spatial(host,item,card,settings=item.spatial||defaults(item)){
- const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
- renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+ const ar=host.id==='anchor'
+ const renderer=new T.WebGLRenderer({alpha:true,antialias:!ar})
+ renderer.setPixelRatio(Math.min(devicePixelRatio,ar?1.25:2))
  renderer.toneMapping=T.ACESFilmicToneMapping
  const canvas=renderer.domElement
  host.prepend(canvas)
@@ -144,7 +145,9 @@ export function spatial(host,item,card,settings=item.spatial||defaults(item)){
   el.style.clipPath=f.reveal<1?'inset('+((1-f.reveal)*100)+'% 0 0 0)':''
   el.style.transform=active?'translate(-50%, '+(-50-f.y*145)+'%) var(--card-plane,scale(var(--card-scale,1))) scale('+f.scale+') perspective(600px) rotateY('+f.angle*.32+'rad)':''
  }
+ let dirty=true,lastDraw=-Infinity
  const resize=()=>{
+  dirty=true
   const w=host.clientWidth,h=host.clientHeight
   if(!w||!h)return
   renderer.setSize(w,h)
@@ -179,6 +182,12 @@ export function spatial(host,item,card,settings=item.spatial||defaults(item)){
  }
  const q=new T.Quaternion(),camQ=new T.Quaternion()
  function render(){
+  if(ar){
+   const now=performance.now()
+   if(!dirty&&started===null&&!active)return false
+   if(now-lastDraw<30)return false
+   lastDraw=now;dirty=false
+  }
   if(started!==null){elapsed=performance.now()-started;if(elapsed>=duration())stop()}
   const moving=elapsed!==null||active
   active=elapsed!==null
@@ -197,10 +206,12 @@ export function spatial(host,item,card,settings=item.spatial||defaults(item)){
    }
   }
   renderer.render(scene,camera)
-  for(const n of nodes.values())if(n.el)project(n,host.clientWidth,host.clientHeight)
+  const w=host.clientWidth,h=host.clientHeight
+  for(const n of nodes.values())if(n.el)project(n,w,h)
+  return true
  }
  function pose(matrix,projection,width,height){
-  custom=true
+  dirty=true;custom=true
   root.matrixAutoUpdate=false;root.matrix.copy(matrix);root.matrixWorldNeedsUpdate=true
   camera.projectionMatrix.copy(projection)
   const crop=Math.max(host.clientWidth/width,host.clientHeight/height)

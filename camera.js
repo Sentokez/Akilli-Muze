@@ -1,9 +1,27 @@
-import {spatial,qrPose} from './spatial.js'
+import {spatial,qrPose} from './spatial.js?v=2'
 const $=q=>document.querySelector(q)
 export function setup({items,targets}){
  const video=$('video'),anchor=$('#anchor'),card=$('#card'),message=$('#message'),start=$('#start')
  const hasImages=!!targets?.ids?.length
- let view,lossTimer,stream,timer,tracker,current,release,source
+ let view,lossTimer,stream,timer,tracker,current,release,source,qrWorker
+ let statsTimer,positions=0,draws=0
+ const diagnostic=new URLSearchParams(location.search).get('stats')==='1'
+ function startStats(){
+  if(!diagnostic)return
+  let label=$('#arStats')
+  if(!label){
+   label=document.createElement('output');label.id='arStats'
+   label.style.cssText='position:absolute;top:78px;left:5%;z-index:4;background:#05142ce6;padding:7px 10px;border-radius:9px;font:12px monospace;pointer-events:none'
+   $('#camera').append(label)
+  }
+  let last=performance.now()
+  statsTimer=setInterval(()=>{
+   const now=performance.now(),seconds=(now-last)/1000
+   const mode=current?(source==='image'?'Pano':'QR'):'Aranıyor'
+   label.textContent=mode+' · Konum '+(positions/seconds).toFixed(1)+'/sn · Çizim '+(draws/seconds).toFixed(1)+'/sn'
+   last=now;positions=draws=0
+  },1000)
+ }
  let live=false,session=0,generation=0,lastQR=0
  let qrState,imageState
  const byId=id=>items.find(x=>x.id===id)
@@ -22,7 +40,9 @@ export function setup({items,targets}){
   generation++;release?.();release=null;view=null;current=null;anchor.hidden=true;instructions();$('#reticle').hidden=false;$('#prompt').hidden=false
  }
  function stop(){
-  session++;live=false;clearInterval(timer);clear();source=null;qrState=imageState=null
+  session++;live=false;clearTimeout(timer);clearInterval(statsTimer)
+  qrWorker?.terminate();qrWorker=null
+  clear();source=null;qrState=imageState=null
   stream?.getTracks().forEach(t=>t.stop());video.srcObject=null
   tracker?.dispose();tracker?.worker?.terminate();tracker=null
  }
@@ -54,32 +74,69 @@ export function setup({items,targets}){
       if(token!==generation)return
       $('#prompt').hidden=true;instructions()
       if(!matchMedia('(prefers-reduced-motion: reduce)').matches)view.play()
-      view.renderer.setAnimationLoop(view.render)
+      view.renderer.setAnimationLoop(()=>{if(view.render())draws++})
      })
    }catch{
     stop();message.textContent='3D görünüm açılamadı. Rehberden devam edebilirsiniz.';start.hidden=false;return
    }
   }
+  positions++
   view.pose(matrix,projection,w,h)
  }
  async function qr(token){
-  if(!window.jsQR)await new Promise((ok,bad)=>{const s=document.createElement('script');s.src='./lib/jsQR.js';s.onload=ok;s.onerror=bad;document.head.append(s)})
+  let worker
+  try{
+   worker=qrWorker=new Worker(new URL('./qr-worker.js',import.meta.url))
+   await new Promise((resolve,reject)=>{
+    const timeout=setTimeout(reject,5000)
+    worker.onmessage=()=>{clearTimeout(timeout);resolve()}
+    worker.onerror=()=>{clearTimeout(timeout);reject()}
+   })
+  }catch{
+   worker?.terminate();worker=null
+   if(token!==session)return
+   if(!window.jsQR)await new Promise((ok,bad)=>{
+    const s=document.createElement('script');s.src='./lib/jsQR.js';s.onload=ok;s.onerror=bad;document.head.append(s)
+   })
+  }
   if(token!==session)return
   const c=document.createElement('canvas'),ctx=c.getContext('2d',{willReadFrequently:true})
-  const scale=Math.min(1,720/Math.max(video.videoWidth,video.videoHeight))
-  c.width=video.videoWidth*scale;c.height=video.videoHeight*scale
-  timer=setInterval(()=>{
-   if(!live||video.readyState<2)return
-   const w=c.width,h=c.height
-   ctx.drawImage(video,0,0,w,h)
-   const code=window.jsQR(ctx.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'dontInvert'})
+  const scale=Math.min(1,480/Math.max(video.videoWidth,video.videoHeight))
+  const w=c.width=Math.round(video.videoWidth*scale),h=c.height=Math.round(video.videoHeight*scale)
+  let began=0
+  function accept(code){
    if(!code)return
    let url
    try{url=new URL(code.data)}catch{return}
    if(url.origin!==location.origin||url.pathname!==location.pathname.replace(/index\.html$/,''))return
    const pose=qrPose(code.location,w,h)
    if(pose)show('qr',byId(url.searchParams.get('id')),pose.matrix,pose.projection,w,h)
-  },135)
+  }
+  function done(code){
+   if(token!==session)return
+   accept(code)
+   if(token!==session)return
+   const period=current?(source==='image'?400:65):150
+   timer=setTimeout(scan,Math.max(8,period-(performance.now()-began)))
+  }
+  function scan(){
+   if(token!==session)return
+   if(video.readyState<2||document.hidden){timer=setTimeout(scan,180);return}
+   began=performance.now()
+   ctx.drawImage(video,0,0,w,h)
+   const pixels=ctx.getImageData(0,0,w,h).data
+   if(worker)worker.postMessage({pixels,w,h},[pixels.buffer])
+   else done(window.jsQR(pixels,w,h,{inversionAttempts:'dontInvert'}))
+  }
+  if(worker){
+   worker.onmessage=e=>done(e.data)
+   worker.onerror=()=>{
+    if(token!==session)return
+    worker.terminate();qrState='failed'
+    if(!current)instructions()
+   }
+  }
+  scan()
  }
  async function images(token){
   const [{Controller},T,resp]=await Promise.all([import('./lib/mindar-image.prod.js'),import('three'),fetch(targets.file)])
@@ -87,12 +144,17 @@ export function setup({items,targets}){
   const bytes=await resp.arrayBuffer()
   if(token!==session)return
   let dimensions,proj
-  tracker=new Controller({inputWidth:video.videoWidth,inputHeight:video.videoHeight,maxTrack:1,onUpdate:({type,targetIndex:i,worldMatrix:m})=>{
+  // MindAR samples using the video element's width/height attributes.
+  // Keep the full stream for the CSS camera preview and QR reader.
+  const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight))
+  const width=video.width=Math.round(video.videoWidth*scale)
+  const height=video.height=Math.round(video.videoHeight*scale)
+  tracker=new Controller({inputWidth:width,inputHeight:height,maxTrack:1,warmupTolerance:1,missTolerance:2,onUpdate:({type,targetIndex:i,worldMatrix:m})=>{
    if(type!=='updateMatrix'||token!==session)return
    if(!m){if(source==='image'&&current?.id===targets.ids[i]){clearTimeout(lossTimer);lossTimer=setTimeout(clear,350)}return}
    const [w,h]=dimensions[i],matrix=new T.Matrix4().fromArray(m)
    matrix.multiply(new T.Matrix4().makeTranslation(w/2,h/2,0)).scale(new T.Vector3(w,w,w))
-   show('image',byId(targets.ids[i]),matrix,proj,video.videoWidth,video.videoHeight)
+   show('image',byId(targets.ids[i]),matrix,proj,width,height)
   }})
   dimensions=tracker.addImageTargetsFromBuffer(bytes).dimensions
   proj=new T.Matrix4().fromArray(tracker.getProjectionMatrix())
@@ -121,7 +183,7 @@ export function setup({items,targets}){
    stream=camera;video.srcObject=stream;await video.play()
    if(token!==session)return
    video.width=video.videoWidth;video.height=video.videoHeight
-   live=true;message.textContent='Tanıma hazırlanıyor…'
+   live=true;startStats();message.textContent='Tanıma hazırlanıyor…'
    $('#prompt h2').hidden=true
    imageState=hasImages?'loading':null
    const scan=recognize(token,qr).then(state=>{
