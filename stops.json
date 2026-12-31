@@ -1,0 +1,344 @@
+{
+  "items": [
+    {
+      "id": "001",
+      "title": "Mikroskop",
+      "room": "Atatürk Köşesi Koridor",
+      "info": "Okülerden objektife kadar mikroskobun parçalarını inceleyin. Modeli döndürerek örnek tablasını ve odak ayarını bulun.",
+      "model": "models/001.glb",
+      "spotify": "",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "002",
+      "title": "İskelet Sistemi Modeli",
+      "room": "Ana Koridor",
+      "info": "İskeleti farklı açılardan inceleyin. Omurganın göğüs kafesiyle ve leğen kemiğiyle birleştiği noktalara bakın.",
+      "model": "models/002.glb",
+      "spotify": "",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0,
+      "point": {
+        "x": -1.93702,
+        "z": -2.19811
+      },
+      "spatial": {
+        "model": {
+          "x": 0,
+          "y": -0.081,
+          "z": 0.38,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "size": 1,
+          "motion": {
+            "effect": "pop",
+            "duration": 850,
+            "delay": 0
+          }
+        },
+        "card": {
+          "x": 0,
+          "y": -0.58,
+          "z": 0.45,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "size": 1,
+          "motion": {
+            "effect": "rise",
+            "duration": 600,
+            "delay": 350
+          }
+        }
+      }
+    },
+    {
+      "id": "003",
+      "title": "Fotoğraf Büyütme Cihazı",
+      "room": "Fakülteler 2",
+      "info": "Karanlık odada negatifteki görüntüyü fotoğraf kâğıdına büyüterek yansıtmak için kullanılan cihazı inceleyin.",
+      "model": "models/003.glb",
+      "spotify": "",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "004",
+      "title": "Körüklü Kamera",
+      "room": "Fakülteler 2",
+      "info": "Objektifle görüntü düzlemi arasındaki mesafeyi değiştiren körüğü inceleyin. Yan görünüşte kıvrımları takip edin.",
+      "model": "models/004.glb",
+      "spotify": "",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "005",
+      "title": "Veteriner Fakültesi",
+      "room": "Fakülteler 1/1",
+      "info": "Dekan Prof. Dr. Necmettin Ünal ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/5jtChTQygBo7hfS6JgVruc",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "006",
+      "title": "Ziraat Fakültesi",
+      "room": "Fakülteler 1/1",
+      "info": "Dekan Prof. Dr. Hasan Hüseyin Atar ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/30GB8zNkkuiB2KDDojTbQq",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "007",
+      "title": "Fen Fakültesi",
+      "room": "Fakülteler 1/1",
+      "info": "Dekan Prof. Dr. Canay Aykol Kocakuşaklı ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/3a9STLYhJYlBEmATEemv4c",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "008",
+      "title": "Dil ve Tarih-Coğrafya Fakültesi",
+      "room": "Fakülteler 1/1",
+      "info": "Dekan Prof. Dr. İrfan Albayrak ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/71MmGoC3e3QKQJZ46MKx87",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "009",
+      "title": "Hukuk Fakültesi",
+      "room": "Fakülteler 1/1",
+      "info": "Dekan Prof. Dr. İbrahim Ermenek ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/6vXAcPOqpZLulDBNKs7qka",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "010",
+      "title": "Siyasal Bilgiler Fakültesi",
+      "room": "Fakülteler 1/1",
+      "info": "Dekan Prof. Dr. Alper Özer ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/7C5s54AbMqsA6Z5gjzOAVP",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "011",
+      "title": "İletişim Fakültesi",
+      "room": "Fakülteler 2/1",
+      "info": "Dekan Prof. Dr. Fatih Keskin ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/6942903AcJbKzPHzTZ9nkQ",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "012",
+      "title": "Eğitim Bilimleri Fakültesi",
+      "room": "Fakülteler 2/1",
+      "info": "Dekan Prof. Dr. İlhan Yalçın ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/0wSCT2HhM90bTEEU0cPiHr",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "013",
+      "title": "Diş Hekimliği Fakültesi",
+      "room": "Fakülteler 2/1",
+      "info": "Dekan Prof. Dr. Mehmet Eray Kolsuz ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/36YiGPFb5tc4U294mrOQH7",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "014",
+      "title": "Tıp Fakültesi",
+      "room": "Fakülteler 2/1",
+      "info": "Dekan Prof. Dr. Zehra Aycan ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/6HoHjh6khcAq4ljktDWBpp",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "015",
+      "title": "İlahiyat Fakültesi",
+      "room": "Fakülteler 2/1",
+      "info": "Dekan Prof. Dr. İrfan Aycan ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/4RtuKFFXjz7gFqPLk28HdL",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "016",
+      "title": "Eczacılık Fakültesi",
+      "room": "Fakülteler 2/1",
+      "info": "Dekan Prof. Dr. Asuman Bozkır ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/4AOTusq7hRAXtNrORVVGTL",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "017",
+      "title": "Spor Bilimleri Fakültesi",
+      "room": "Fakülteler 3/1",
+      "info": "Dekan Prof. Dr. Semiyha Tuncel ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/4TfeZrlTBCBd5GNx7Y5FuC",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "018",
+      "title": "Sağlık Bilimleri Fakültesi",
+      "room": "Fakülteler 3/1",
+      "info": "Dekan Prof. Dr. Emine Özmete ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/6lAG2hodpx7RIUeZWHQ6MB",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "019",
+      "title": "Mühendislik Fakültesi",
+      "room": "Fakülteler 3/1",
+      "info": "Dekan Prof. Dr. Yusuf Kağan Kadıoğlu ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/1bdUADc07vp9eLcAH1IndP",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "020",
+      "title": "Açık ve Uzaktan Eğitim Fakültesi",
+      "room": "Fakülteler 3/1",
+      "info": "Dekan Prof. Dr. İsmail Akyol ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/2od29DWQdpuujHNAG5sCMN",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "021",
+      "title": "Güzel Sanatlar Fakültesi",
+      "room": "Fakülteler 3/1",
+      "info": "Dekan Prof. Dr. Zeynep Erdoğan ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/3q23IjBsHQO7RcN4obIQFM",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "022",
+      "title": "Hemşirelik Fakültesi",
+      "room": "Fakülteler 3/1",
+      "info": "Dekan Prof. Dr. Ayfer Tezel ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/4qMwc41rpjS60OMADxK9Qx",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "023",
+      "title": "Uygulamalı Bilimler Fakültesi",
+      "room": "Fakülteler 3/1",
+      "info": "Dekan Prof. Dr. Harun Tanrıvermiş ile söyleşi.",
+      "model": "",
+      "spotify": "https://open.spotify.com/episode/5StxO3ZaSKkx695ZKn5YIV",
+      "image": "",
+      "scale": 1,
+      "offset": 0,
+      "rotation": 0
+    },
+    {
+      "id": "024",
+      "title": "Yeni içerik",
+      "room": "",
+      "info": "",
+      "model": "",
+      "spotify": "",
+      "image": "",
+      "offset": 0,
+      "scale": 1,
+      "rotation": 0
+    },
+    {
+      "id": "025",
+      "title": "Yeni içerik",
+      "room": "",
+      "info": "",
+      "model": "",
+      "spotify": "",
+      "image": "",
+      "offset": 0,
+      "scale": 1,
+      "rotation": 0
+    }
+  ],
+  "targets": {
+    "file": "targets/e2857f28-3378-4ba8-a68f-017ae91c7648.mind",
+    "ids": [
+      "002"
+    ]
+  }
+}

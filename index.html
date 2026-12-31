@@ -1,0 +1,26 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="logo.png"><title>Ankara Üniversitesi • Müze Rehberi</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="museum-map.css"><link rel="stylesheet" href="guide.css">
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.js"}}</script></head><body>
+<header>
+<a class="brand" href="./"><img src="logo.png" alt=""><span>Ankara Üniversitesi<small>Müze Rehberi</small></span></a>
+<nav><a href="#catalog">Müze haritası</a><a href="https://sentokez.github.io/ARtest/" target="_blank" rel="noopener">360° Sanal tur ↗</a></nav>
+<a class="outline" href="./?ar=1">AR Keşif <span>↗</span></a>
+</header>
+<main id="guide" hidden>
+<section class="hero" hidden><div id="stage"><span id="status" role="status"></span><div id="model"></div><span id="hint">↔　Sürükleyerek döndür</span></div>
+<article><label id="number"></label><h1 id="title"></h1><strong id="room"></strong><p id="info"></p>
+<img id="photo" hidden alt=""><div id="listen" hidden><button id="play">▷　Podcasti dinle</button><a target="_blank" rel="noopener" id="spotify">Spotify’da aç ↗</a></div>
+<a class="cta" id="scan" href="?ar=1">Kamerayla keşfet <span>↗</span></a></article></section>
+<section id="catalog">
+<div class="mapIntro">
+<div class="eyebrow">//　ANKARA ÜNİVERSİTESİ</div>
+<h2>Müze <span>portalı</span></h2>
+<p>Müzenin hikâyelerini dinleyin, eserleri üç boyutlu inceleyin ve artırılmış gerçeklikle keşfedin.</p>
+<button id="expand" aria-controls="museum" aria-expanded="false">Haritayı büyüt <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M4 14v6h6M20 4l-6 6M4 20l6-6"/></svg></span></button>
+</div>
+<div id="museum" aria-label="Etkileşimli müze haritası"></div>
+<footer><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 7H4V3M4 7a10 10 0 1 1-1 9M12 8v4l3 2"/></svg> Sürükleyerek döndürün</span><span>İki parmakla veya tekerlekle yakınlaştırın</span><a href="https://sentokez.github.io/ARtest/" target="_blank" rel="noopener">360° Sanal tur ↗</a></footer>
+</section></main>
+<main id="camera" hidden><video playsinline muted></video><div id="anchor" hidden><a id="card"><label></label><b></b><small></small></a></div>
+<div class="camtop"><a id="back" class="outline" href="./">← Geri</a></div>
+<div id="reticle"></div><section id="prompt"><h2>AR Keşif</h2><p id="message" role="status"></p><button id="start">Kamerayı aç</button></section></main>
+<p id="error" role="alert" hidden></p><script type="module" src="app.js"></script></body></html>

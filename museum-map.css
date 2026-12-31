@@ -1,0 +1,50 @@
+#catalog{padding:20px 0 48px}
+.mapIntro{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:6px 0 18px}
+.mapIntro h2{margin:0;font-size:clamp(28px,4vw,42px)}
+.mapIntro p{margin:0;font-size:14px}
+.museumMap{border-radius:22px;overflow:hidden;border:1px solid #cbdad8;background:#fff;position:relative}
+.mapView{position:relative;isolation:isolate;height:clamp(410px,66svh,760px);overflow:hidden;background-color:#e5efed;background-image:linear-gradient(90deg,#2862680a 1px,transparent 1px),linear-gradient(#2862680a 1px,transparent 1px),radial-gradient(ellipse at 50% 45%,#f8faf6,#deebe9);background-size:26px 26px,26px 26px,auto}
+.mapView canvas{position:absolute;inset:0;cursor:grab;touch-action:none;filter:drop-shadow(2px 10px 8px #183e462b)}
+.mapView canvas:active{cursor:grabbing}
+.mapModes,.zoomTools{position:absolute;display:flex;padding:4px;background:#fffffff5;box-shadow:0 2px 12px #15344716;border:1px solid #cddedc;border-radius:16px;gap:2px}
+.mapModes{left:15px;top:15px}
+.zoomTools{right:15px;bottom:15px;flex-direction:column}
+.museumMap button{font-size:14px;color:var(--ink);border:0;background:transparent;border-radius:12px;padding:0 13px;height:38px;line-height:1;min-width:38px}
+.zoomTools button,.mapPreview button{font:23px Arial;padding:0}
+.museumMap button:hover,.mapModes button[aria-pressed=true]{background:var(--sea);color:white}
+.mapFoot{display:flex;justify-content:space-between;gap:12px;padding:16px 20px;color:#385867;align-items:center;font-size:14px}
+.mapCount{color:#116562;white-space:nowrap;font-weight:600}
+.museumMap .mapPin{position:absolute;transform:translate(-50%,-100%);border-radius:50%;border:2px solid white;box-shadow:0 3px 7px #102e4138;background:#10394a;color:white;font-size:21px;padding:0;width:38px}
+.mapPin:after{content:'';position:absolute;bottom:-5px;width:8px;height:8px;background:inherit;transform:rotate(45deg);border-right:2px solid white;border-bottom:2px solid white}
+.museumMap .cluster{font-size:15px;background:#116562}
+.museumMap .current{background:#af511d;box-shadow:0 0 0 5px #b05d242b,0 3px 10px #102e4145}
+.mapPreview{position:absolute;bottom:16px;left:16px;width:min(365px,calc(100% - 90px));padding:19px;background:white;border-radius:18px;box-shadow:0 6px 25px #163d4530;overflow-wrap:anywhere}
+.mapPreview .dismiss{position:absolute;right:5px;top:6px}
+.mapPreview small{display:block;margin-right:22px;color:var(--sea);font-weight:600}
+.mapPreview b{display:block;font:24px/1.15 Georgia;margin:7px 0 16px}
+.mapPreview div{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px}
+.mapPreview a{font-weight:650;background:var(--sea);padding:9px 14px;border-radius:14px;color:white;margin-left:auto}
+.mapPreview div button{border:1px solid var(--line)}
+#locationDialog{width:min(1040px,96vw);max-width:none;max-height:95dvh;padding:20px;border:0;border-radius:20px;color:var(--ink)}
+#locationDialog::backdrop{background:#061927b8;backdrop-filter:blur(4px)}
+#locationDialog h2{margin:0;font:26px Georgia;overflow-wrap:anywhere}
+#locationDialog .mapView{height:clamp(300px,58dvh,650px)}
+#locationDialog .mapView canvas{cursor:crosshair}
+#locationDialog .pins{pointer-events:none}
+#locationDialog .mapPin:not(.current){opacity:.58}
+#locationDialog .row{flex-wrap:wrap;margin:8px 0}
+#locationDialog button:disabled{opacity:.45}
+#locationDialog .current:disabled{opacity:1}
+#locationDialog .locationActions{display:flex;gap:8px;flex-wrap:wrap}
+#locationDialog .locationActions button{font-size:14px;padding:10px 15px}
+#locationDialog .locationActions button:last-child{background:var(--sea)}
+#mapSummary{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0;padding:12px;background:#eef4f2;border-radius:12px}
+#mapSummary button{font-size:13px;padding:10px 14px}
+#mapSummary small{margin:0;color:#375868}
+@media(max-width:660px){
+ #catalog{padding:10px 0 36px}.mapIntro{display:block;margin:4px 0 12px}.mapIntro p{margin:6px 0;font-size:13px}
+ .mapView{height:clamp(360px,62svh,600px)}.mapFoot{padding:13px;font-size:12px}
+ .mapModes{top:8px;left:8px}.zoomTools{right:8px;bottom:8px}.mapPreview{left:8px;bottom:8px;padding:13px;width:calc(100% - 72px)}
+ .mapPreview b{font-size:20px}.mapPreview a{margin-left:0}.mapPreview div{font-size:12px}
+ #locationDialog{padding:12px}#locationDialog .mapView{height:46dvh}#locationDialog h2{font-size:21px}
+}
