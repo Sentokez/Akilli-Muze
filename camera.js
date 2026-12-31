@@ -6,7 +6,15 @@ import {Matrix4,Quaternion,Vector3} from 'three'
 function poseFilter(){
  const position=new Vector3(),rotation=new Quaternion(),scale=new Vector3()
  const next=new Vector3(),turn=new Quaternion(),size=new Vector3(),result=new Matrix4()
- let stamp=0,key=null,pending=false
+ // Keep estimating even when the displayed pose is locked. Compare against
+ // a fixed reference, not the last frame, so a slow pan still releases it.
+ const held=new Vector3(),heldTurn=new Quaternion(),heldSize=new Vector3()
+ let stamp=0,key=null,pending=false,quietSince=0,locked=false
+ const blendPos=new Vector3(),blendRot=new Quaternion(),blendSize=new Vector3()
+ function resetReference(now){
+  held.copy(position);heldTurn.copy(rotation);heldSize.copy(scale)
+  quietSince=now;locked=false
+ }
  function weight(error,low,high,dt){
   const u=Math.min(1,Math.max(0,(error-low)/(high-low)))
   // Time-based response keeps the same damping at different capture rates.
@@ -16,9 +24,10 @@ function poseFilter(){
   matrix.decompose(next,turn,size)
   turn.normalize()
   const dt=(now-stamp)/1000
+  let blend=1
   if(!Number.isFinite(next.lengthSq()+turn.lengthSq()+size.lengthSq())||size.x<1e-6)return null
   if(key!==id||dt>.32){
-   position.copy(next);rotation.copy(turn);scale.copy(size);key=id
+   position.copy(next);rotation.copy(turn);scale.copy(size);key=id;resetReference(now)
   }else{
    const lateral=Math.hypot(next.x-position.x,next.y-position.y)/scale.x
    const depth=Math.abs(next.z-position.z)/Math.max(Math.abs(position.z),scale.x)
@@ -36,9 +45,28 @@ function poseFilter(){
    position.z+=(next.z-position.z)*z
    rotation.slerp(turn,spin)
    scale.lerp(size,z)
+
+   const drift=Math.hypot(position.x-held.x,position.y-held.y)/heldSize.x
+   const zoom=Math.abs(position.z-held.z)/Math.max(Math.abs(held.z),heldSize.x)
+   const tilt=heldTurn.angleTo(rotation)
+   // A head-on panel is particularly sensitive to tiny perspective errors.
+   const frontal=Math.abs(matrix.elements[10]/size.z)>.94
+   const motion=Math.max(drift/.006,zoom/.009,tilt/(frontal ? .033 : .019))
+   if(motion>(locked?1.65:.65))resetReference(now)
+   else if(!locked&&now-quietSince>=180){
+    resetReference(now)
+    locked=true
+   }else if(locked){
+    // Ease out of the dead zone rather than jumping when a slow pan starts.
+    const u=Math.max(0,motion-.65)
+    blend=u*u*(3-2*u)
+   }
   }
   pending=false;stamp=now
-  return result.compose(position,rotation,scale)
+  if(blend===0)return result.compose(held,heldTurn,heldSize)
+  if(blend===1)return result.compose(position,rotation,scale)
+  return result.compose(blendPos.lerpVectors(held,position,blend),
+   blendRot.slerpQuaternions(heldTurn,rotation,blend),blendSize.lerpVectors(heldSize,scale,blend))
  }
 }
 
