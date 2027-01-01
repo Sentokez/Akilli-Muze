@@ -1,4 +1,4 @@
-import {motionSupport,frameClock} from './tracking.js'
+import {frameClock} from './tracking.js?v=6'
 import {inspect} from './inspect.js'
 import {spatial,qrPose} from './spatial.js?v=2'
 import {Matrix4,Quaternion,Vector3} from 'three'
@@ -23,7 +23,7 @@ function poseFilter(profile='balanced'){
   // Time-based response keeps the same damping at different capture rates.
   return 1-Math.exp(-dt*(5+110*u*u*(3-2*u)))
  }
- return (id,matrix,now,rate=null)=>{
+ return (id,matrix,now)=>{
   matrix.decompose(next,turn,size)
   turn.normalize()
   // Do not trust malformed, flipped-behind-camera or sheared estimates.
@@ -42,18 +42,13 @@ function poseFilter(profile='balanced'){
     pending=true
     return result
    }
-   // Never lock translation solely because angular velocity is low.
-   const still=rate!==null&&rate<1.6
-   const turning=rate!==null&&rate>9
-   const damping=strength*(still?1.45:turning ? .65 : 1)
    const xy=weight(lateral/Math.sqrt(strength),.004,.041,dt)
    const z=weight(depth/strength,.008,.06,dt)
-   const spin=weight(angle/damping,.033,.14,dt)
-   const spinGain=turning?Math.max(spin,1-Math.exp(-dt*32)):spin
+   const spin=weight(angle/strength,.033,.14,dt)
    position.x+=(next.x-position.x)*xy
    position.y+=(next.y-position.y)*xy
    position.z+=(next.z-position.z)*z
-   rotation.slerp(turn,spinGain)
+   rotation.slerp(turn,spin)
    scale.lerp(size,z)
 
    const drift=Math.hypot(position.x-held.x,position.y-held.y)/heldSize.x
@@ -61,8 +56,8 @@ function poseFilter(profile='balanced'){
    const tilt=heldTurn.angleTo(rotation)
    // A head-on panel is particularly sensitive to tiny perspective errors.
    const frontal=Math.abs(matrix.elements[10]/size.z)>.94
-   const motion=Math.max(drift/(.006*strength),zoom/(.009*strength),tilt/(damping*(frontal ? .033 : .019)))
-   if(turning||motion>(locked?1.65:.65))resetReference(now)
+   const motion=Math.max(drift/(.006*strength),zoom/(.009*strength),tilt/(strength*(frontal ? .033 : .019)))
+   if(motion>(locked?1.65:.65))resetReference(now)
    else if(!locked&&now-quietSince>=180){
     resetReference(now)
     locked=true
@@ -83,10 +78,8 @@ function poseFilter(profile='balanced'){
 const $=q=>document.querySelector(q)
 export function setup({items,targets}){
  const video=$('video'),anchor=$('#anchor'),card=$('#card'),message=$('#message'),start=$('#start')
- const gyro=motionSupport(),examine=$('#examine'),choice=$('#gyroChoice')
+ const examine=$('#examine')
  let clock,finishInspect,models=[]
- const allowMotion=!!window.DeviceMotionEvent&&window.isSecureContext
- choice.hidden=!allowMotion
  const hasImages=!!targets?.ids?.length
  let view,lossTimer,stream,timer,tracker,current,release,source,qrWorker
  let statsTimer,positions=0,draws=0
@@ -104,7 +97,7 @@ export function setup({items,targets}){
    const now=performance.now(),seconds=(now-last)/1000
    const mode=current?(source==='image'?'Pano':'QR'):'Aranıyor'
    const count=clock?.count||0
-   label.textContent=mode+' · '+(gyro.rate()===null?'Görsel':'Jiroskop')+' · Kamera '+((count-frames)/seconds).toFixed(0)+' · Konum '+(positions/seconds).toFixed(1)+'/sn · Çizim '+(draws/seconds).toFixed(1)+'/sn'
+   label.textContent=mode+' · Görsel · Kamera '+((count-frames)/seconds).toFixed(0)+' · Konum '+(positions/seconds).toFixed(1)+'/sn · Çizim '+(draws/seconds).toFixed(1)+'/sn'
    frames=count;last=now;positions=draws=0
   },1000)
  }
@@ -138,14 +131,14 @@ export function setup({items,targets}){
  function stopCapture(){
   session++;live=false;clearTimeout(timer);clearInterval(statsTimer)
   qrWorker?.terminate();qrWorker=null
-  clearTimeout(lossTimer);gyro.stop();clock?.stop();clock=null
+  clearTimeout(lossTimer);clock?.stop();clock=null
   $('#arStats')?.remove();draws=positions=0
   source=null;qrState=imageState=null
   stream?.getTracks().forEach(t=>t.stop());video.srcObject=null
   tracker?.dispose();tracker?.worker?.terminate();tracker=null
  }
  function stop(){
-  stopCapture();clear();choice.hidden=!allowMotion
+  stopCapture();clear()
  }
  examine.onclick=()=>{
   if(!live||!models.length)return
@@ -161,7 +154,7 @@ export function setup({items,targets}){
   const now=performance.now()
   if(kind==='image'&&source==='qr'&&now-lastQR<650)return
   const filter=current===x?stabilize:poseFilter(x.stability)
-  matrix=filter(kind,matrix,now,gyro.rate())
+  matrix=filter(kind,matrix,now)
   if(!matrix)return
   clearTimeout(lossTimer)
   anchor.classList.remove('losing')
@@ -266,7 +259,11 @@ export function setup({items,targets}){
   const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight))
   const width=video.width=Math.round(video.videoWidth*scale)
   const height=video.height=Math.round(video.videoHeight*scale)
-  tracker=new Controller({inputWidth:width,inputHeight:height,maxTrack:1,warmupTolerance:1,missTolerance:2,onUpdate:({type,targetIndex:i,worldMatrix:m})=>{
+  tracker=new Controller({inputWidth:width,inputHeight:height,maxTrack:1,
+   // One Euro smooths the raw panel pose before the camera-space filter.
+   filterMinCF:0.001,filterBeta:10,
+   warmupTolerance:1,missTolerance:3,
+   onUpdate:({type,targetIndex:i,worldMatrix:m})=>{
    if(type!=='updateMatrix'||token!==session)return
    if(!m){
     if(source==='image'&&current?.id===targets.ids[i])fadeAfter(180)
@@ -298,12 +295,7 @@ export function setup({items,targets}){
  start.onclick=async()=>{
   if(!navigator.mediaDevices?.getUserMedia){message.textContent='Kamera için HTTPS veya bu bilgisayarda yerel adres gerekli.';return}
   const token=++session
-  choice.hidden=true;start.hidden=true
-  if(allowMotion&&$('#gyro').checked){
-   message.textContent='Hareket sensörü izni bekleniyor…'
-   await gyro.enable()
-   if(token!==session)return
-  }
+  start.hidden=true
   message.textContent='Kamera izni bekleniyor…'
   try{
    const camera=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false})
