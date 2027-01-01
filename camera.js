@@ -1,4 +1,4 @@
-import {frameClock} from './tracking.js?v=6'
+import {frameClock,enableDetailTracking} from './tracking.js?v=7'
 import {inspect} from './inspect.js'
 import {spatial,qrPose} from './spatial.js?v=2'
 import {Matrix4,Quaternion,Vector3} from 'three'
@@ -275,6 +275,7 @@ export function setup({items,targets}){
   }})
   tracker.nextVideoFrame=clock.next
   dimensions=tracker.addImageTargetsFromBuffer(bytes).dimensions
+  enableDetailTracking(tracker)
   proj=new T.Matrix4().fromArray(tracker.getProjectionMatrix())
   await tracker.dummyRun(video)
   if(token===session)tracker.processVideo(video)
